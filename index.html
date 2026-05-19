@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#4A1D96">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fee Tracker">
+<title>Fee Tracker</title>
+<link rel="manifest" href="./manifest.json">
+<style>
+/* ── Reset & Variables ─────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --purple:#4A1D96;--purple-mid:#7C3AED;--purple-light:#EDE9FE;
+  --green:#166534;--green-bg:#DCFCE7;
+  --amber:#92400E;--amber-bg:#FEF3C7;
+  --red:#991B1B;--red-bg:#FEE2E2;
+  --blue:#1E40AF;--blue-bg:#DBEAFE;
+  --slate:#F8FAFC;--border:#E2E8F0;--muted:#64748B;--dark:#1E293B;
+  --radius:14px;--radius-sm:8px;
+  --nav-h:64px;--header-h:56px;
+  font-size:16px;
+}
+html,body{height:100%;background:#F8FAFC;color:var(--dark);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow:hidden}
+
+/* ── Layout ────────────────────────────────────────────── */
+#app{display:flex;flex-direction:column;height:100%;height:100dvh}
+#header{
+  background:var(--purple);color:#fff;height:var(--header-h);
+  display:flex;align-items:center;padding:0 16px;gap:12px;
+  flex-shrink:0;position:relative;
+}
+#header-back{display:none;background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:4px;line-height:1}
+#header-title{font-size:17px;font-weight:700;flex:1}
+#header-action{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:4px;line-height:1;display:none}
+#content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--nav-h) + 8px)}
+#nav{
+  height:var(--nav-h);background:#fff;border-top:1px solid var(--border);
+  display:flex;align-items:stretch;flex-shrink:0;
+  position:relative;z-index:10;
+}
+.nav-btn{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;background:none;border:none;cursor:pointer;color:var(--muted);
+  font-size:10px;font-weight:500;padding:6px 4px;transition:color .15s;
+}
+.nav-btn .icon{font-size:22px;line-height:1}
+.nav-btn.active{color:var(--purple)}
+.nav-btn.active .icon{transform:scale(1.1)}
+
+/* ── Setup Screen ──────────────────────────────────────── */
+#screen-setup{padding:24px 16px;display:flex;flex-direction:column;gap:20px;min-height:100%}
+.setup-hero{text-align:center;padding:32px 0 16px}
+.setup-hero .emoji{font-size:64px;display:block;margin-bottom:12px}
+.setup-hero h1{font-size:24px;font-weight:800;color:var(--purple);margin-bottom:6px}
+.setup-hero p{color:var(--muted);font-size:14px;line-height:1.5}
+
+/* ── Dashboard ─────────────────────────────────────────── */
+#screen-dashboard{padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.month-bar{
+  display:flex;align-items:center;gap:8px;
+  background:#fff;border-radius:var(--radius);border:1px solid var(--border);
+  padding:10px 14px;
+}
+.month-bar select{border:none;background:none;font-size:15px;font-weight:700;color:var(--purple);flex:1;outline:none;cursor:pointer}
+.month-bar .lbl{font-size:12px;color:var(--muted)}
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi-card{background:#fff;border-radius:var(--radius);border:1px solid var(--border);padding:14px;display:flex;flex-direction:column;gap:4px}
+.kpi-card .kpi-label{font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+.kpi-card .kpi-val{font-size:22px;font-weight:800;color:var(--dark)}
+.kpi-card.kpi-collected .kpi-val{color:var(--green)}
+.kpi-card.kpi-outstanding .kpi-val{color:var(--red)}
+.kpi-card.kpi-pct .kpi-val{color:var(--purple)}
+.progress-bar{height:6px;background:#E2E8F0;border-radius:99px;overflow:hidden;margin-top:4px}
+.progress-fill{height:100%;background:var(--purple);border-radius:99px;transition:width .4s ease}
+.section-head{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:4px}
+
+/* ── Student List ──────────────────────────────────────── */
+#screen-students{display:flex;flex-direction:column;gap:0}
+.search-bar{padding:10px 16px;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+.search-input{
+  width:100%;padding:10px 14px 10px 36px;border:1px solid var(--border);
+  border-radius:var(--radius-sm);font-size:15px;background:#F8FAFC;outline:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2364748B' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.242 1.656a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:12px center;
+}
+.filter-pills{display:flex;gap:6px;padding:8px 16px;overflow-x:auto;scrollbar-width:none;background:#fff;border-bottom:1px solid var(--border)}
+.filter-pills::-webkit-scrollbar{display:none}
+.pill{
+  padding:5px 12px;border-radius:99px;font-size:12px;font-weight:600;
+  border:1.5px solid var(--border);background:#fff;color:var(--muted);
+  white-space:nowrap;cursor:pointer;transition:all .15s;flex-shrink:0
+}
+.pill.active{background:var(--purple);color:#fff;border-color:var(--purple)}
+.student-list{flex:1;overflow-y:auto}
+.student-item{
+  display:flex;align-items:center;padding:12px 16px;gap:12px;
+  background:#fff;border-bottom:1px solid var(--border);cursor:pointer;
+  transition:background .1s;
+}
+.student-item:active{background:var(--slate)}
+.student-avatar{
+  width:42px;height:42px;border-radius:50%;background:var(--purple-light);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:15px;color:var(--purple);flex-shrink:0;
+}
+.student-info{flex:1;min-width:0}
+.student-name{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.student-meta{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-badge{
+  padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;
+  flex-shrink:0;white-space:nowrap;
+}
+.badge-paid{background:var(--green-bg);color:var(--green)}
+.badge-partial{background:var(--amber-bg);color:var(--amber)}
+.badge-unpaid{background:var(--red-bg);color:var(--red)}
+.badge-none{background:#F1F5F9;color:var(--muted)}
+
+/* ── Batches ───────────────────────────────────────────── */
+#screen-batches{padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.subj-group{background:#fff;border-radius:var(--radius);border:1px solid var(--border);overflow:hidden}
+.subj-head{padding:12px 16px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px}
+.subj-head.em{background:var(--blue-bg);color:var(--blue)}
+.subj-head.art{background:var(--green-bg);color:var(--green)}
+.subj-head.spa{background:var(--amber-bg);color:var(--amber)}
+.batch-row{display:flex;align-items:center;padding:10px 16px;border-top:1px solid var(--border);gap:10px}
+.batch-info{flex:1}
+.batch-name{font-weight:600;font-size:14px}
+.batch-days{font-size:12px;color:var(--muted);margin-top:2px}
+.batch-fee{font-weight:800;color:var(--purple);font-size:15px}
+.batch-teacher{font-size:11px;color:var(--muted);margin-top:1px}
+
+/* ── Shared Form ───────────────────────────────────────── */
+.form-screen{padding:16px;display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.field input,.field select,.field textarea{
+  width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);
+  font-size:15px;background:#fff;outline:none;color:var(--dark);
+  transition:border-color .15s;-webkit-appearance:none;appearance:none;
+}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--purple)}
+.field textarea{resize:none;min-height:72px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field-note{font-size:12px;color:var(--muted);line-height:1.4}
+.divider{border:none;border-top:1px solid var(--border);margin:4px 0}
+.info-box{background:var(--purple-light);border-radius:var(--radius-sm);padding:12px 14px}
+.info-box .info-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0}
+.info-box .info-label{font-size:13px;color:var(--muted)}
+.info-box .info-val{font-size:14px;font-weight:700;color:var(--dark)}
+.info-box .info-val.fee{color:var(--purple)}
+.info-box .info-val.balance{color:var(--red)}
+
+/* ── Buttons ───────────────────────────────────────────── */
+.btn{
+  width:100%;padding:15px;border-radius:var(--radius-sm);border:none;
+  font-size:16px;font-weight:700;cursor:pointer;transition:opacity .15s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn:active{opacity:.85}
+.btn-primary{background:var(--purple);color:#fff}
+.btn-wa{background:#25D366;color:#fff}
+.btn-wa-reminder{background:#F59E0B;color:#fff}
+.btn-outline{background:#fff;color:var(--purple);border:2px solid var(--purple)}
+.btn-danger{background:var(--red-bg);color:var(--red)}
+.btn-sm{padding:10px 16px;font-size:14px;width:auto}
+
+/* ── FAB ───────────────────────────────────────────────── */
+.fab{
+  position:fixed;bottom:calc(var(--nav-h) + 16px);right:16px;
+  width:56px;height:56px;border-radius:50%;background:var(--purple);
+  border:none;color:#fff;font-size:28px;cursor:pointer;
+  box-shadow:0 4px 16px rgba(74,29,150,.4);display:flex;align-items:center;justify-content:center;
+  transition:transform .15s;z-index:20;
+}
+.fab:active{transform:scale(.94)}
+
+/* ── Payment Detail Screen ─────────────────────────────── */
+.student-detail-header{
+  background:var(--purple);color:#fff;padding:20px 16px;
+  display:flex;flex-direction:column;gap:4px;
+}
+.student-detail-header h2{font-size:20px;font-weight:800}
+.student-detail-header p{font-size:13px;opacity:.8}
+.batches-enrolled{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.enrolled-pill{background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px;font-size:11px;font-weight:600}
+
+/* ── Empty States ──────────────────────────────────────── */
+.empty{text-align:center;padding:48px 24px;color:var(--muted)}
+.empty .emoji{font-size:48px;display:block;margin-bottom:12px}
+.empty p{font-size:15px}
+
+/* ── Toast ─────────────────────────────────────────────── */
+.toast{
+  position:fixed;bottom:calc(var(--nav-h) + 16px);left:50%;transform:translateX(-50%) translateY(100px);
+  background:#1E293B;color:#fff;padding:12px 20px;border-radius:99px;
+  font-size:14px;font-weight:600;z-index:100;transition:transform .25s ease;
+  white-space:nowrap;pointer-events:none;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ── Loader ────────────────────────────────────────────── */
+.loader{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;height:200px;color:var(--muted);
+}
+.spinner{
+  width:32px;height:32px;border:3px solid var(--purple-light);
+  border-top-color:var(--purple);border-radius:50%;animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Modal ─────────────────────────────────────────────── */
+.modal-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;
+  display:flex;align-items:flex-end;
+  opacity:0;pointer-events:none;transition:opacity .2s;
+}
+.modal-backdrop.open{opacity:1;pointer-events:all}
+.modal{
+  background:#fff;border-radius:24px 24px 0 0;width:100%;
+  padding:20px 16px 32px;transform:translateY(100%);transition:transform .25s ease;
+  max-height:85vh;overflow-y:auto;
+}
+.modal-backdrop.open .modal{transform:translateY(0)}
+.modal-handle{width:40px;height:4px;background:var(--border);border-radius:99px;margin:0 auto 16px}
+.modal h3{font-size:18px;font-weight:800;margin-bottom:16px}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Header -->
+  <header id="header">
+    <button id="header-back">←</button>
+    <span id="header-title">💰 Fee Tracker</span>
+    <button id="header-action">＋</button>
+  </header>
+
+  <!-- Content -->
+  <main id="content">
+
+    <!-- ── SETUP SCREEN ── -->
+    <div id="screen-setup" class="hidden">
+      <div class="setup-hero">
+        <span class="emoji">💰</span>
+        <h1>Fee Tracker</h1>
+        <p>Connect to your Google Sheet to get started.</p>
+      </div>
+      <div class="field">
+        <label>Google Apps Script URL</label>
+        <input id="setup-url" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+        <span class="field-note">Paste the Web App URL from your Google Apps Script deployment.</span>
+      </div>
+      <button class="btn btn-primary" onclick="saveSetup()">🚀  Connect & Start</button>
+      <div style="background:var(--purple-light);border-radius:var(--radius-sm);padding:14px;font-size:13px;color:var(--purple);line-height:1.6">
+        <strong>How to get this URL:</strong><br>
+        1. Open your Google Sheet → Extensions → Apps Script<br>
+        2. Paste the <code>Code.gs</code> file contents<br>
+        3. Deploy → New Deployment → Web App<br>
+        4. Execute as: <em>Me</em> | Access: <em>Anyone</em><br>
+        5. Copy the URL and paste above
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD ── -->
+    <div id="screen-dashboard" class="hidden">
+      <div class="month-bar">
+        <span class="lbl">Month</span>
+        <select id="month-select" onchange="onMonthChange()"></select>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Students</span>
+          <span class="kpi-val" id="kpi-students">—</span>
+        </div>
+        <div class="kpi-card kpi-pct">
+          <span class="kpi-label">Collected</span>
+          <span class="kpi-val" id="kpi-pct">—</span>
+          <div class="progress-bar"><div class="progress-fill" id="kpi-bar" style="width:0%"></div></div>
+        </div>
+        <div class="kpi-card kpi-collected">
+          <span class="kpi-label">Total In ₹</span>
+          <span class="kpi-val" id="kpi-collected">—</span>
+        </div>
+        <div class="kpi-card kpi-outstanding">
+          <span class="kpi-label">Outstanding ₹</span>
+          <span class="kpi-val" id="kpi-outstanding">—</span>
+        </div>
+      </div>
+      <span class="section-head">This Month</span>
+      <div id="dash-list"></div>
+    </div>
+
+    <!-- ── STUDENTS ── -->
+    <div id="screen-students" class="hidden" style="display:flex;flex-direction:column">
+      <div class="search-bar">
+        <input class="search-input" id="student-search" type="search"
+          placeholder="Search student or parent…" oninput="filterStudents()">
+      </div>
+      <div class="filter-pills" id="filter-pills">
+        <button class="pill active" data-filter="all" onclick="setFilter('all',this)">All</button>
+        <button class="pill" data-filter="unpaid" onclick="setFilter('unpaid',this)">🔴 Unpaid</button>
+        <button class="pill" data-filter="partial" onclick="setFilter('partial',this)">🟡 Partial</button>
+        <button class="pill" data-filter="paid" onclick="setFilter('paid',this)">🟢 Paid</button>
+      </div>
+      <div id="student-list" class="student-list"></div>
+    </div>
+
+    <!-- ── STUDENT DETAIL / PAYMENT ── -->
+    <div id="screen-payment" class="hidden">
+      <div class="student-detail-header" id="payment-header"></div>
+      <div class="form-screen" id="payment-form"></div>
+    </div>
+
+    <!-- ── BATCHES ── -->
+    <div id="screen-batches" class="hidden">
+      <div id="batch-content" style="padding:12px 16px;display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+
+    <!-- ── ADD STUDENT ── -->
+    <div id="screen-add-student" class="hidden">
+      <div class="form-screen">
+        <div class="field">
+          <label>Student Name *</label>
+          <input id="as-name" type="text" placeholder="Full name">
+        </div>
+        <div class="field">
+          <label>Parent / Guardian *</label>
+          <input id="as-parent" type="text" placeholder="Parent name">
+        </div>
+        <div class="field">
+          <label>WhatsApp Number *</label>
+          <input id="as-wa" type="tel" placeholder="91XXXXXXXXXX (with country code)">
+        </div>
+        <hr class="divider">
+        <div class="field">
+          <label>English &amp; Math Batch</label>
+          <select id="as-em"><option value="">— Not enrolled —</option></select>
+        </div>
+        <div class="field">
+          <label>Art &amp; Craft Batch</label>
+          <select id="as-art"><option value="">— Not enrolled —</option></select>
+        </div>
+        <div class="field">
+          <label>Spanish Batch</label>
+          <select id="as-spa"><option value="">— Not enrolled —</option></select>
+        </div>
+        <button class="btn btn-primary" onclick="submitAddStudent()">✅  Add Student</button>
+      </div>
+    </div>
+
+    <!-- ── ADD BATCH ── -->
+    <div id="screen-add-batch" class="hidden">
+      <div class="form-screen">
+        <div class="field">
+          <label>Subject *</label>
+          <select id="ab-subject">
+            <option value="">— Select —</option>
+            <option>English &amp; Math</option>
+            <option>Art &amp; Craft</option>
+            <option>Spanish</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Batch Name *</label>
+          <input id="ab-name" type="text" placeholder="e.g. Spanish Batch A">
+        </div>
+        <div class="field">
+          <label>Days *</label>
+          <input id="ab-days" type="text" placeholder="e.g. Monday &amp; Wednesday">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Monthly Fee (₹) *</label>
+            <input id="ab-fee" type="number" placeholder="1500">
+          </div>
+          <div class="field">
+            <label>Timing</label>
+            <input id="ab-timing" type="text" placeholder="4–5 PM">
+          </div>
+        </div>
+        <div class="field">
+          <label>Assigned Teacher</label>
+          <input id="ab-teacher" type="text" placeholder="Teacher name">
+        </div>
+        <button class="btn btn-primary" onclick="submitAddBatch()">✅  Add Batch</button>
+      </div>
+    </div>
+
+  </main><!-- /content -->
+
+  <!-- Bottom Nav -->
+  <nav id="nav">
+    <button class="nav-btn active" id="nav-dashboard" onclick="goTo('dashboard')">
+      <span class="icon">📊</span><span>Dashboard</span>
+    </button>
+    <button class="nav-btn" id="nav-students" onclick="goTo('students')">
+      <span class="icon">👩‍🎓</span><span>Students</span>
+    </button>
+    <button class="nav-btn" id="nav-batches" onclick="goTo('batches')">
+      <span class="icon">📋</span><span>Batches</span>
+    </button>
+  </nav>
+</div>
+
+<!-- FAB -->
+<button class="fab hidden" id="fab" onclick="onFab()">＋</button>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+// ── State ─────────────────────────────────────────────────
+const S = {
+  scriptUrl:   localStorage.getItem('scriptUrl') || '',
+  students:    JSON.parse(localStorage.getItem('students') || '[]'),
+  batches:     JSON.parse(localStorage.getItem('batches')  || '[]'),
+  payments:    [],
+  currentMonth: '',
+  currentScreen: 'dashboard',
+  selectedStudent: null,
+  statusFilter: 'all',
+};
+
+// ── Months ────────────────────────────────────────────────
+function monthsList() {
+  const months = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push(d.toLocaleString('en-IN', { month: 'long', year: 'numeric' }));
+  }
+  for (let i = 1; i <= 3; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    months.push(d.toLocaleString('en-IN', { month: 'long', year: 'numeric' }));
+  }
+  return months;
+}
+
+// ── API ───────────────────────────────────────────────────
+async function api(params) {
+  const url = S.scriptUrl + '?' + new URLSearchParams(params);
+  const res  = await fetch(url);
+  return res.json();
+}
+async function apiPost(body) {
+  const res = await fetch(S.scriptUrl, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+// ── Helpers ───────────────────────────────────────────────
+const fmt = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+const pct = (a, b) => b ? Math.round((a / b) * 100) : 0;
+function initials(name) {
+  return (name || '?').split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase();
+}
+function getStatus(student, payment) {
+  if (!payment || payment.amountPaid === undefined || payment.amountPaid === '' || payment.amountPaid === 0) return 'unpaid';
+  if (Number(payment.amountPaid) >= student.totalFee) return 'paid';
+  return 'partial';
+}
+function statusBadge(status) {
+  const map = {
+    paid:    ['Paid',    'badge-paid'],
+    partial: ['Partial', 'badge-partial'],
+    unpaid:  ['Unpaid',  'badge-unpaid'],
+  };
+  const [label, cls] = map[status] || ['—', 'badge-none'];
+  return `<span class="status-badge ${cls}">${label}</span>`;
+}
+function payMap() {
+  const m = {};
+  S.payments.forEach(p => { m[p.student] = p; });
+  return m;
+}
+function toast(msg, dur = 2500) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), dur);
+}
+
+// ── Navigation ────────────────────────────────────────────
+const SCREENS = ['setup','dashboard','students','payment','batches','add-student','add-batch'];
+const BACK_FROM = { payment:'students', 'add-student':'students', 'add-batch':'batches' };
+const TITLE_MAP = {
+  dashboard: '💰 Fee Tracker',
+  students:  '👩‍🎓 Students',
+  batches:   '📋 Batches',
+  payment:   '💳 Record Payment',
+  'add-student': '➕ Add Student',
+  'add-batch':   '➕ Add Batch',
+};
+const SHOW_BACK  = ['payment','add-student','add-batch'];
+const SHOW_ACTION = { students: true, batches: true };
+const SHOW_NAV   = ['dashboard','students','batches'];
+const SHOW_FAB   = { students: true };
+
+function goTo(screen, data) {
+  SCREENS.forEach(s => {
+    const el = document.getElementById('screen-' + s);
+    if (el) el.classList.add('hidden');
+  });
+  const el = document.getElementById('screen-' + screen);
+  if (el) el.classList.remove('hidden');
+  S.currentScreen = screen;
+
+  // Header
+  document.getElementById('header-title').textContent = TITLE_MAP[screen] || 'Fee Tracker';
+  const back = document.getElementById('header-back');
+  back.style.display = SHOW_BACK.includes(screen) ? 'block' : 'none';
+
+  const action = document.getElementById('header-action');
+  action.style.display = SHOW_ACTION[screen] ? 'block' : 'none';
+
+  // Nav
+  const nav = document.getElementById('nav');
+  nav.style.display = SHOW_NAV.includes(screen) ? 'flex' : 'none';
+  ['dashboard','students','batches'].forEach(s => {
+    document.getElementById('nav-' + s)?.classList.toggle('active', s === screen);
+  });
+
+  // FAB
+  const fab = document.getElementById('fab');
+  fab.classList.toggle('hidden', !SHOW_FAB[screen]);
+
+  // Scroll top
+  document.getElementById('content').scrollTop = 0;
+
+  // Screen-specific init
+  if (screen === 'dashboard')    renderDashboard();
+  if (screen === 'students')     renderStudents();
+  if (screen === 'batches')      renderBatches();
+  if (screen === 'payment')      renderPayment(data);
+  if (screen === 'add-student')  initAddStudent();
+}
+
+document.getElementById('header-back').addEventListener('click', () => {
+  const back = BACK_FROM[S.currentScreen];
+  if (back) goTo(back);
+});
+
+document.getElementById('header-action').addEventListener('click', onAction);
+
+function onFab() {
+  if (S.currentScreen === 'students') goTo('add-student');
+}
+function onAction() {
+  if (S.currentScreen === 'students') goTo('add-student');
+  if (S.currentScreen === 'batches')  goTo('add-batch');
+}
+
+// ── Setup ─────────────────────────────────────────────────
+async function saveSetup() {
+  const url = document.getElementById('setup-url').value.trim();
+  if (!url.includes('script.google.com')) {
+    toast('⚠️ Please enter a valid Apps Script URL'); return;
+  }
+  S.scriptUrl = url;
+  localStorage.setItem('scriptUrl', url);
+  toast('🔗 Connecting…', 4000);
+  await loadAll();
+}
+
+// ── Load data ─────────────────────────────────────────────
+async function loadAll() {
+  try {
+    const [batches, students] = await Promise.all([
+      api({ action: 'getBatches' }),
+      api({ action: 'getStudents' }),
+    ]);
+    if (batches.error || students.error) throw new Error(batches.error || students.error);
+    S.batches  = batches;
+    S.students = students;
+    localStorage.setItem('batches',  JSON.stringify(batches));
+    localStorage.setItem('students', JSON.stringify(students));
+    await loadPayments();
+    goTo('dashboard');
+  } catch (e) {
+    toast('❌ Connection failed. Check URL and permissions.', 4000);
+    goTo('setup');
+  }
+}
+
+async function loadPayments() {
+  if (!S.currentMonth) return;
+  try {
+    const payments = await api({ action: 'getPayments', month: S.currentMonth });
+    if (!payments.error) S.payments = payments;
+  } catch (e) { /* offline, use cached */ }
+}
+
+// ── Month selector ────────────────────────────────────────
+function initMonthSelect() {
+  const sel    = document.getElementById('month-select');
+  const months = monthsList();
+  sel.innerHTML = '';
+  const now = new Date();
+  const current = now.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+  months.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m; opt.textContent = m;
+    if (m === current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  S.currentMonth = sel.value;
+}
+
+async function onMonthChange() {
+  S.currentMonth = document.getElementById('month-select').value;
+  await loadPayments();
+  renderDashboard();
+}
+
+// ── Dashboard ─────────────────────────────────────────────
+function renderDashboard() {
+  const pm = payMap();
+  let totalFee = 0, collected = 0, outstanding = 0;
+  S.students.forEach(st => {
+    const p      = pm[st.name];
+    const paid   = Number(p?.amountPaid || 0);
+    const fee    = Number(st.totalFee || 0);
+    totalFee    += fee;
+    collected   += Math.min(paid, fee);
+    outstanding += Math.max(0, fee - paid);
+  });
+  const collPct = pct(collected, totalFee);
+
+  document.getElementById('kpi-students').textContent    = S.students.length;
+  document.getElementById('kpi-collected').textContent   = fmt(collected);
+  document.getElementById('kpi-outstanding').textContent = fmt(outstanding);
+  document.getElementById('kpi-pct').textContent         = collPct + '%';
+  document.getElementById('kpi-bar').style.width         = collPct + '%';
+
+  // Per-student status list
+  const list = document.getElementById('dash-list');
+  if (!S.students.length) {
+    list.innerHTML = `<div class="empty"><span class="emoji">🎓</span><p>No students yet.<br>Go to Students tab to add some.</p></div>`;
+    return;
+  }
+  const sorted = [...S.students].sort((a, b) => {
+    const order = { unpaid: 0, partial: 1, paid: 2 };
+    return order[getStatus(a, pm[a.name])] - order[getStatus(b, pm[b.name])];
+  });
+  list.innerHTML = sorted.map(st => {
+    const p      = pm[st.name];
+    const status = getStatus(st, p);
+    const paid   = Number(p?.amountPaid || 0);
+    return `
+    <div class="student-item" onclick="openPayment('${st.name.replace(/'/g,"\\'")}')">
+      <div class="student-avatar">${initials(st.name)}</div>
+      <div class="student-info">
+        <div class="student-name">${st.name}</div>
+        <div class="student-meta">Due: ${fmt(st.totalFee)}${paid ? ' · Paid: '+fmt(paid) : ''}</div>
+      </div>
+      ${statusBadge(status)}
+    </div>`;
+  }).join('');
+}
+
+// ── Students ──────────────────────────────────────────────
+function renderStudents() {
+  filterStudents();
+}
+function setFilter(f, btn) {
+  S.statusFilter = f;
+  document.querySelectorAll('.filter-pills .pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  filterStudents();
+}
+function filterStudents() {
+  const q  = (document.getElementById('student-search')?.value || '').toLowerCase();
+  const pm = payMap();
+  let list = S.students.filter(st =>
+    st.name.toLowerCase().includes(q) || (st.parent || '').toLowerCase().includes(q)
+  );
+  if (S.statusFilter !== 'all') {
+    list = list.filter(st => getStatus(st, pm[st.name]) === S.statusFilter);
+  }
+  const el = document.getElementById('student-list');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty"><span class="emoji">🔍</span><p>No students found.</p></div>`;
+    return;
+  }
+  el.innerHTML = list.map(st => {
+    const status = getStatus(st, pm[st.name]);
+    const batches = [st.emBatch, st.artBatch, st.spaBatch].filter(Boolean);
+    return `
+    <div class="student-item" onclick="openPayment('${st.name.replace(/'/g,"\\'")}')">
+      <div class="student-avatar">${initials(st.name)}</div>
+      <div class="student-info">
+        <div class="student-name">${st.name}</div>
+        <div class="student-meta">${st.parent} · ${batches.length} batch${batches.length !== 1 ? 'es' : ''}</div>
+      </div>
+      ${statusBadge(status)}
+    </div>`;
+  }).join('');
+}
+
+// ── Payment ───────────────────────────────────────────────
+function openPayment(name) {
+  S.selectedStudent = S.students.find(s => s.name === name);
+  goTo('payment', S.selectedStudent);
+}
+
+function renderPayment(student) {
+  if (!student) return;
+  const pm     = payMap();
+  const p      = pm[student.name] || {};
+  const paid   = Number(p.amountPaid || 0);
+  const fee    = Number(student.totalFee || 0);
+  const bal    = Math.max(0, fee - paid);
+  const status = getStatus(student, p);
+  const batches = [student.emBatch, student.artBatch, student.spaBatch].filter(Boolean);
+  const today  = new Date().toISOString().split('T')[0];
+
+  document.getElementById('payment-header').innerHTML = `
+    <h2>${student.name}</h2>
+    <p>👤 ${student.parent} · 📱 ${student.whatsapp}</p>
+    <div class="batches-enrolled">
+      ${batches.map(b => `<span class="enrolled-pill">📚 ${b}</span>`).join('')}
+    </div>`;
+
+  document.getElementById('payment-form').innerHTML = `
+    <div class="info-box">
+      <div class="info-row">
+        <span class="info-label">Total Fee Due</span>
+        <span class="info-val fee">${fmt(fee)}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Previously Paid</span>
+        <span class="info-val">${fmt(paid)}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Balance</span>
+        <span class="info-val balance">${fmt(bal)}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Status</span>
+        ${statusBadge(status)}
+      </div>
+    </div>
+    <hr class="divider">
+    <div class="field">
+      <label>Amount Received (₹)</label>
+      <input type="number" id="pay-amount" placeholder="0" value="${paid || ''}" inputmode="numeric">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Payment Mode</label>
+        <select id="pay-mode">
+          <option value="">— Select —</option>
+          <option ${p.mode==='Online (UPI)'?'selected':''}>Online (UPI)</option>
+          <option ${p.mode==='Cash'?'selected':''}>Cash</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Date Received</label>
+        <input type="date" id="pay-date" value="${p.datePaid ? toInputDate(p.datePaid) : today}">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="submitPayment()">💾  Save Payment</button>
+    <hr class="divider">
+    ${status !== 'unpaid'
+      ? `<button class="btn btn-wa" onclick="sendWA('receipt')">📲  Send Receipt on WhatsApp</button>`
+      : `<button class="btn btn-wa-reminder" onclick="sendWA('reminder')">🔔  Send Fee Reminder on WhatsApp</button>`
+    }`;
+}
+
+function toInputDate(str) {
+  // Convert "02-Jun-2025" → "2025-06-02"
+  try {
+    const d = new Date(str); if (!isNaN(d)) return d.toISOString().split('T')[0];
+  } catch(e) {}
+  return '';
+}
+
+async function submitPayment() {
+  const student = S.selectedStudent;
+  if (!student) return;
+  const amount  = parseFloat(document.getElementById('pay-amount').value) || 0;
+  const mode    = document.getElementById('pay-mode').value;
+  const date    = document.getElementById('pay-date').value;
+  if (!mode) { toast('⚠️ Please select payment mode'); return; }
+
+  try {
+    const res = await apiPost({
+      action: 'savePayment',
+      month:  S.currentMonth,
+      student: student.name,
+      amountPaid: amount,
+      mode, datePaid: date,
+    });
+    if (res.error) throw new Error(res.error);
+    toast('✅ Payment saved!');
+    await loadPayments();
+    renderPayment(student);  // refresh the form
+  } catch (e) {
+    toast('❌ Failed to save: ' + e.message, 3500);
+  }
+}
+
+function sendWA(type) {
+  const student = S.selectedStudent;
+  if (!student) return;
+  const pm    = payMap();
+  const p     = pm[student.name] || {};
+  const paid  = Number(p.amountPaid || 0);
+  const fee   = Number(student.totalFee || 0);
+  const bal   = Math.max(0, fee - paid);
+  const wa    = student.whatsapp.replace(/\D/g, '');
+
+  let msg;
+  if (type === 'receipt') {
+    msg =
+      `Dear ${student.parent},\n\n` +
+      `Payment Receipt 🧾\n` +
+      `Student: ${student.name}\n` +
+      `Month: ${S.currentMonth}\n` +
+      `Fee Due: Rs.${fee.toLocaleString('en-IN')}\n` +
+      `Paid: Rs.${paid.toLocaleString('en-IN')}\n` +
+      `Balance: Rs.${bal.toLocaleString('en-IN')}\n` +
+      `Mode: ${p.mode || '—'}\n\n` +
+      `Thank you! 🙏`;
+  } else {
+    msg =
+      `Dear ${student.parent},\n\n` +
+      `This is a gentle fee reminder for ${student.name}.\n` +
+      `Month: ${S.currentMonth}\n` +
+      `Amount Due: Rs.${fee.toLocaleString('en-IN')}\n\n` +
+      `Please pay at your earliest convenience.\n` +
+      `Thank you! 🙏`;
+  }
+  const encoded = encodeURIComponent(msg);
+  window.open(`https://wa.me/${wa}?text=${encoded}`, '_blank');
+}
+
+// ── Batches ───────────────────────────────────────────────
+function renderBatches() {
+  const groups = {
+    'English & Math': { label: '📘 English & Math', cls: 'em', batches: [] },
+    'Art & Craft':    { label: '🎨 Art & Craft',    cls: 'art', batches: [] },
+    'Spanish':        { label: '🌍 Spanish',         cls: 'spa', batches: [] },
+  };
+  S.batches.forEach(b => { if (groups[b.subject]) groups[b.subject].batches.push(b); });
+
+  const el = document.getElementById('batch-content');
+  if (!S.batches.length) {
+    el.innerHTML = `<div class="empty"><span class="emoji">📋</span><p>No batches yet.<br>Tap ＋ to add one.</p></div>`;
+    return;
+  }
+  el.innerHTML = Object.values(groups).filter(g => g.batches.length).map(g => `
+    <div class="subj-group">
+      <div class="subj-head ${g.cls}">${g.label} <span style="margin-left:auto;font-weight:500;font-size:12px">${g.batches.length} batch${g.batches.length!==1?'es':''}</span></div>
+      ${g.batches.map(b => `
+      <div class="batch-row">
+        <div class="batch-info">
+          <div class="batch-name">${b.name}</div>
+          <div class="batch-days">📅 ${b.days}</div>
+          ${b.teacher ? `<div class="batch-teacher">👩‍🏫 ${b.teacher}</div>` : ''}
+        </div>
+        <div style="text-align:right">
+          <div class="batch-fee">${fmt(b.fee)}</div>
+          <div class="batch-teacher">per month</div>
+        </div>
+      </div>`).join('')}
+    </div>`).join('');
+}
+
+// ── Add Student ───────────────────────────────────────────
+function initAddStudent() {
+  ['em','art','spa'].forEach((key, i) => {
+    const subjects = ['English & Math', 'Art & Craft', 'Spanish'];
+    const sel = document.getElementById('as-' + key);
+    sel.innerHTML = '<option value="">— Not enrolled —</option>';
+    S.batches.filter(b => b.subject === subjects[i]).forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.name; opt.textContent = `${b.name} (${b.days})`;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+async function submitAddStudent() {
+  const name   = document.getElementById('as-name').value.trim();
+  const parent = document.getElementById('as-parent').value.trim();
+  const wa     = document.getElementById('as-wa').value.trim();
+  if (!name || !parent || !wa) { toast('⚠️ Name, parent and WhatsApp are required'); return; }
+  try {
+    const res = await apiPost({
+      action: 'addStudent', name, parent, whatsapp: wa,
+      emBatch:  document.getElementById('as-em').value,
+      artBatch: document.getElementById('as-art').value,
+      spaBatch: document.getElementById('as-spa').value,
+    });
+    if (res.error) throw new Error(res.error);
+    toast('✅ Student added!');
+    const students = await api({ action: 'getStudents' });
+    S.students = students;
+    localStorage.setItem('students', JSON.stringify(students));
+    goTo('students');
+  } catch (e) { toast('❌ ' + e.message, 3500); }
+}
+
+// ── Add Batch ─────────────────────────────────────────────
+async function submitAddBatch() {
+  const subj    = document.getElementById('ab-subject').value;
+  const name    = document.getElementById('ab-name').value.trim();
+  const days    = document.getElementById('ab-days').value.trim();
+  const fee     = document.getElementById('ab-fee').value;
+  const teacher = document.getElementById('ab-teacher').value.trim();
+  if (!subj || !name || !days || !fee) { toast('⚠️ Subject, name, days and fee are required'); return; }
+  try {
+    const res = await apiPost({ action:'addBatch', subject:subj, name, days, fee:Number(fee), teacher });
+    if (res.error) throw new Error(res.error);
+    toast('✅ Batch added!');
+    const batches = await api({ action:'getBatches' });
+    S.batches = batches;
+    localStorage.setItem('batches', JSON.stringify(batches));
+    goTo('batches');
+  } catch(e) { toast('❌ ' + e.message, 3500); }
+}
+
+// ── Bootstrap ─────────────────────────────────────────────
+function hidden(el) { return el.classList.contains('hidden'); }
+Element.prototype.addHidden = function() { this.classList.add('hidden'); return this; };
+
+// Init month select
+initMonthSelect();
+S.currentMonth = document.getElementById('month-select').value;
+
+// Route to setup or dashboard
+if (!S.scriptUrl) {
+  goTo('setup');
+} else if (S.students.length) {
+  // Use cached data, refresh in background
+  loadPayments().then(() => renderDashboard());
+  goTo('dashboard');
+  loadAll();   // refresh cache
+} else {
+  goTo('setup');
+  document.getElementById('setup-url').value = S.scriptUrl;
+}
+
+// Service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
